@@ -6,9 +6,3 @@ Implemented a hybrid tuning topology using a 3-bit switched-capacitor bank for c
 
 
 Modeled high-Q 3-turn spiral inductors in Ansys HFSS to extract S-parameters, accounting for physical substrate losses and center-tap biasing.
-
-
-Created a symmetric, grid-based layout in Cadence Virtuoso, successfully clearing all DRC/LVS requirements to ensure manufacturability.
-
-
-Validated design through Post-Layout Extraction (PEX), achieving a phase noise of -105 dBc/Hz at 1 MHz offset and a Figure of Merit (FoM) of -185 dB.
