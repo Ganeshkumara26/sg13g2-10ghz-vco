@@ -1,0 +1,91 @@
+* All-EM Class-F23 VCO with 100% Real PDK Models
+.param vdd=1.2 cpri=390f
+.param vb0=0.0 vb1=0.0 vb2=0.0 vtune=1.2
+.param Nxc=8 Nxr=1 Nxt=10 rdt=20 iref=0.45m rbf=3k cbf=5p ctail=185f cbyp=2p cts=150f
+.param rload_rf=50.0
+
+.lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib' mos_tt
+.lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerMOShv.lib' mos_tt
+.lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib' hbt_typ
+.lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib' res_typ
+.lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib' cap_typ
+
+.include ../models/typ_params.inc
+.param le=2.5e-6 dtemp=0 Ny=1 we=0.12e-6 El=2.5 selft=0 sw_nqs=0
+.include ../models/npn13g2l_flat.lib
+.include ../models/sg13g2_svaricaphv_mod.lib
+.include ../em/xfmr_x185.sub
+.include ../em/tail_spiral.sub
+
+VDD vdd 0 {vdd}
+XXFMR outp outn vdd secp secn 0 xfmr_x185
+Cpri outp outn {cpri}
+
+Vc1 outp c1 0
+Vc2 outn c2 0
+XQ1 c1 outn tail 0 npn13G2l Nx={Nxc}
+XQ2 c2 outp tail 0 npn13G2l Nx={Nxc}
+
+XTAIL tail tsrc 0 tail_spiral
+Ctl tail tsrc {ctail}
+Cbyp tsrc 0 {cbyp}
+Cts tsrc 0 {cts}
+
+XQt tsrc bt et 0 npn13G2l Nx={Nxt}
+Ret et 0 {rdt}
+
+Iref vdd br DC {iref}
+XQr br br er 0 npn13G2l Nx={Nxr}
+Rer er 0 {rdt*Nxt/Nxr}
+Rbf br bt {rbf}
+Cbf bt 0 {cbf}
+
+Rsecp secp 0 100k
+Rsecn secn 0 100k
+
+Vb0 vb0_node 0 DC {vb0}
+Vb1 vb1_node 0 DC {vb1}
+Vb2 vb2_node 0 DC {vb2}
+Vtune vtune_node 0 DC {vtune}
+
+Cb0_p secp sw0_p 76f
+Cb0_n secn sw0_n 76f
+XSW0 sw0_p vb0_node sw0_n 0 sg13_lv_nmos w=60u l=0.13u ng=10
+Rdc0_p sw0_p 0 50Meg
+Rdc0_n sw0_n 0 50Meg
+
+Cb1_p secp sw1_p 152f
+Cb1_n secn sw1_n 152f
+XSW1 sw1_p vb1_node sw1_n 0 sg13_lv_nmos w=120u l=0.13u ng=20
+Rdc1_p sw1_p 0 50Meg
+Rdc1_n sw1_n 0 50Meg
+
+Cb2_p secp sw2_p 304f
+Cb2_n secn sw2_n 304f
+XSW2 sw2_p vb2_node sw2_n 0 sg13_lv_nmos w=240u l=0.13u ng=40
+Rdc2_p sw2_p 0 50Meg
+Rdc2_n sw2_n 0 50Meg
+
+XVAR secp vtune_node secn 0 sg13_hv_svaricap Nx=6 w=9.74u l=0.6u
+
+Ccbp secp b_in_p 80f
+Ccbn secn b_in_n 80f
+Rbb_p br b_in_p 10k
+Rbb_n br b_in_n 10k
+XQb1 buf_outp b_in_p eb1 0 npn13G2l Nx=1
+XQb2 buf_outn b_in_n eb2 0 npn13G2l Nx=1
+Reb1 eb1 0 82
+Reb2 eb2 0 82
+Rload1 vdd buf_outp {rload_rf}
+Rload2 vdd buf_outn {rload_rf}
+
+.ic v(outp)=1.21 v(outn)=1.19 v(br)=0.85 v(bt)=0.85 v(tail)=0.55 v(tsrc)=0.5
+.options method=gear reltol=1e-4 abstol=1e-12 noopiter itl1=1000 itl4=100
+.tran 1p 35n 33n 1p
+
+.control
+set ngbehavior=hsa
+run
+wrdata allem_top.txt v(outp) v(outn) v(secp) v(secn) v(tail) v(buf_outp) v(buf_outn) i(Vc1) i(Vc2) i(vdd)
+.endc
+.end

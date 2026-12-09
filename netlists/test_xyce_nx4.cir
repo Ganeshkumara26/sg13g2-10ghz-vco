@@ -1,0 +1,34 @@
+* Test Xyce Nx scaling
+.param vdd=1.2 itail=4m lw=176p kc=0.83 rp=1.10 rs=1.21
+.param cpri=482f ctune=0 ltail=450p ctail=138f rltail=4 rbuf=600
+.param vbic_cje=1.0 vbic_cjc=1.0 vbic_cjcp=1.0 vbic_is=1.0 vbic_ibei=1.0 vbic_re=1.0 vbic_rcx=1.0 vbic_rbx=1.0 vbic_tf=1.0
+.include /tmp/ihp_sg13g2/libs.tech/xyce/models/sg13g2_hbt_mod.lib
+
+VDD vdd 0 {vdd}
+Lpp vdd xp1 {lw}
+Rpp xp1 outp {rp}
+Lpn vdd xn1 {lw}
+Rpn xn1 outn {rp}
+Lsp secp xs1 {lw}
+Rsp xs1 0 {rs}
+Lsn secn xs2 {lw}
+Rsn xs2 0 {rs}
+Rsecp secp 0 100k
+Rsecn secn 0 100k
+Kp Lpp Lsp {kc}
+Kn Lpn Lsn {kc}
+Ctune secp secn {ctune}
+Cpri outp outn {cpri}
+Rbuf outp outn {rbuf}
+X1 outp outn tail 0 npn13G2l PARAMS: Nx=4
+X2 outn outp tail 0 npn13G2l PARAMS: Nx=4
+I_kick outp outn PWL(0 0 1p 2m 2p 0)
+Ltl tail tl {ltail}
+Rlt tl tsrc {rltail}
+Ctl tail tsrc {ctail}
+Itail tsrc 0 DC {itail}
+.IC V(outp)=1.21 V(outn)=1.19 V(tail)=0.4
+.TRAN 0 25n 0 0.5p UIC
+.OPTIONS TIMEINT RELTOL=1e-4
+.PRINT TRAN FORMAT=CSV V(outp) V(outn)
+.END

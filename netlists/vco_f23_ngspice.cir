@@ -1,0 +1,39 @@
+* Class-F23 transformer VCO - ngspice 42 + IHP SG13G2 npn13G2l (VBIC), Nx=4
+* Run: ngspice -b vco_f23_ngspice.cir   (needs .spiceinit: set ngbehavior=hsa)
+* Transformer values (lw,kc,rp,rs) from 3D OpenEMS extraction, D=130um stacked rings. Sweep ctune 0..320f. Optional tail parasitic: uncomment Cts line.
+.param vdd=1.2 itail=4m lw=176p kc=0.83 rp=1.10 rs=1.21
+.param cpri=482f ctune=0 ltail=450p ctail=138f rltail=4 rbuf=600
+.include ../models/typ_params.inc
+.param Nx=4 le=2.5e-6 dtemp=0 Ny=1 we=0.12e-6 El=2.5 selft=0 sw_nqs=0
+.include ../models/npn13g2l_flat.lib
+VDD vdd 0 {vdd}
+Lpp vdd xp1 {lw}
+Rpp xp1 outp {rp}
+Lpn vdd xn1 {lw}
+Rpn xn1 outn {rp}
+Lsp secp xs1 {lw}
+Rsp xs1 0 {rs}
+Lsn secn xs2 {lw}
+Rsn xs2 0 {rs}
+Rsecp secp 0 100k
+Rsecn secn 0 100k
+Kp Lpp Lsp {kc}
+Kn Lpn Lsn {kc}
+Ctune secp secn {ctune}
+Cpri outp outn {cpri}
+Rbuf outp outn {rbuf}
+XQ1 outp outn tail 0 npn13G2l Nx=4
+XQ2 outn outp tail 0 npn13G2l Nx=4
+Ltl tail tl {ltail}
+Rlt tl tsrc {rltail}
+Ctl tail tsrc {ctail}
+Itail tsrc 0 DC {itail}
+*Cts tsrc 0 150f   ; realistic tail-source parasitic: makes the 2f0 trap matter
+.ic v(outp)=1.21 v(outn)=1.19
+.options method=gear reltol=1e-4 abstol=1e-12 noopiter
+.tran 1p 40n 0 1p
+.control
+run
+wrdata out.txt v(outp) v(outn) i(vdd)
+.endc
+.end

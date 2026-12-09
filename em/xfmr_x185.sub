@@ -1,0 +1,20 @@
+* Physically consistent symmetric 4-branch SPICE model from OpenEMS 5-port FDTD (x185)
+* Guaranteed positive semidefinite inductance matrix (Eigenvalues: 38.0, 46.8, 323.6, 1956.2 pH)
+* Pins: outp outn vdd secp secn gnd
+.subckt xfmr_x185 outp outn vdd secp secn gnd
+Lpp xp1 vdd 5.904410e-10
+Rpp outp xp1 1.5228
+Lpn xn1 vdd 5.904410e-10
+Rpn outn xn1 1.5228
+Lsp xs1 gnd 5.918350e-10
+Rsp secp xs1 1.7346
+Lsn xs2 gnd 5.918350e-10
+Rsn secn xs2 1.7346
+* Mutual couplings (symmetric K-matrix)
+K12 Lpp Lpn 0.69440
+K13 Lpp Lsp -0.92830
+K14 Lpp Lsn -0.68670
+K23 Lpn Lsp -0.68670
+K24 Lpn Lsn -0.92830
+K34 Lsp Lsn 0.69390
+.ends xfmr_x185
