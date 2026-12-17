@@ -1,14 +1,14 @@
 # 10 GHz Transformer-Coupled Class-F23 LC VCO
 
 **Technology:** IHP SG13G2 130 nm SiGe BiCMOS  
-**Tools:** ngspice, Xyce, OpenVAF, openEMS, Python  
-**Status:** Pre-layout circuit simulation and exploratory 3D EM work completed. Physical design and measured phase-noise verification remain unfinished.
+**Tools:** ngspice, Xyce, OpenVAF, openEMS, scikit-rf, Python  
+**Status:** Pre-layout full-PDK simulation complete with symmetric broadband 3D EM transformer (`0.5–35 GHz` passive Vector Fitting) and unshielded tail-spiral models. Physical layout and phase-noise verification remain unfinished.
 
 ## Overview
 
 This project explores a lower-power, approximately 10 GHz voltage-controlled oscillator using a cross-coupled SiGe HBT core and a vertically stacked transformer. The design combines a switched-capacitor bank for coarse tuning, MOS varactors for fine tuning, and a common-mode tail network intended to shape the second-harmonic impedance. It was benchmarked against a published IHP 130 nm SiGe BiCMOS VCO, with the aim of exploring a different architecture and reducing DC power. The output-power and implementation differences mean the simulated results are not a direct performance comparison.
 
-I developed the circuit around the IHP SG13G2 open PDK and used open-source tools for transistor-level simulation and 3D electromagnetic exploration. A substantial part of the work was also understanding the limits of that toolchain: device models did not behave consistently across simulators, the EM structures exposed geometry mistakes, and the available open-source flow did not provide a validated autonomous-oscillator phase-noise analysis path.
+I developed the circuit around the IHP SG13G2 open PDK and used open-source tools for transistor-level simulation and 3D electromagnetic exploration. A substantial part of the work involved resolving geometry and modeling flaws in that open-source stack—replacing an initial narrowband lumped fit and asymmetric EM structures with a symmetric 5-port transformer extraction, passive broadband Vector Fitting, and an unshielded tail spiral—while still noting that no validated autonomous-oscillator phase-noise analysis or physical layout was completed.
 
 This repository should therefore be read as a **pre-layout design and investigation**, not as a completed or layout-verified RFIC.
 
@@ -16,9 +16,9 @@ This repository should therefore be read as a **pre-layout design and investigat
 
 ### Active core and transformer
 
-The oscillator core is a Class-C cross-coupled pair of `npn13G2l` SiGe HBTs driven through a capacitive collector-to-base divider (`100 fF / 55 fF`, `Rb_cc = 6 kΩ`) so large tank swings avoid deep forward base-collector saturation (`Ic,min` held above `-0.39 mA` at mid-band). It operates from a 1.2 V supply and uses a vertically stacked 1:1 transformer to couple the primary tank to the secondary-side tuning network and output buffer.
+The oscillator core is a Class-C cross-coupled pair of `npn13G2l` SiGe HBTs driven through a capacitive collector-to-base divider (`100 fF / 55 fF`, `Rb_cc = 6 kΩ`) with `Cpri = 485 fF` to center oscillation around 10 GHz and keep reverse collector saturation (`Ic,min = -1.15 mA` mid-band) bounded across high-swing operation. It operates from a 1.2 V supply and uses a vertically stacked 1:1 transformer to couple the primary tank to the secondary-side tuning network and output buffer.
 
-The transformer was modelled in openEMS and its multiport response was exported as Touchstone data. For transient circuit simulations, that data was represented by a lumped coupled-inductor model. The model used in the oscillator decks is a simplified fit around the operating frequency; it is not a broadband equivalent of the complete five-port EM structure. This limitation matters when interpreting harmonic behaviour away from the fit frequency.
+The finalized transformer uses vertically stacked 1:1 C-shaped rings (`D_out = 185 µm`, trace width `W = 20 µm`, gap `10 µm`; `TopMetal2` primary, `TopMetal1` secondary) surrounded by an exact x-symmetric closed halo guard ring (`z = 1.5 µm`, `808,640` FDTD cells in `openEMS`). From [`em/xfmr6_sym.py`](em/xfmr6_sym.py) and [`em/assemble_5port_sym.py`](em/assemble_5port_sym.py), the assembled 5-port Touchstone file ([`em/x185_sym_5port.s5p`](em/x185_sym_5port.s5p)) eliminates the earlier ground-frame skew (`|S44 - S55| = 0.0000`) and extracts `L_pri = 338.32 pH` (`R_pri = 1.22 Ω`, `Q_pri = 18.08`), `L_sec = 338.60 pH` (`R_sec = 1.53 Ω`, `Q_sec = 14.41`), and `|k_diff| = 0.7782` at `10.38 GHz`. To capture harmonic dispersion cleanly up to $3f_0$, [`em/vf_xfmr_sym.py`](em/vf_xfmr_sym.py) clamps a `0.023%` FDTD singular-value overshoot ($\sigma \le 0.9990$) via SVD and fits a passive-by-construction (`3` real, `6` complex poles, `fit_proportional=False`) SPICE macromodel ([`em/xfmr_x185_sym_vf2.sub`](em/xfmr_x185_sym_vf2.sub)), matching the openEMS 5-port differential tank impedance in `ngspice` `.ac` within **`0.524%` at `10.3 GHz`**, **`0.029%` at `20.6 GHz`**, and **`0.125%` at `30.9 GHz`**. (The earlier asymmetric [`em/xfmr6.py`](em/xfmr6.py) and narrowband [`em/xfmr_x185.sub`](em/xfmr_x185.sub) files remain in `em/` only for baseline comparison and auxiliary decks.)
 
 ### Tuning network
 
@@ -28,44 +28,62 @@ The secondary side uses a hybrid tuning arrangement:
 - `sg13_lv_nmos` devices act as the capacitor-bank switches.
 - `sg13_hv_svaricap` devices provide continuous fine tuning.
 
-The real switch off-capacitance has a significant effect on the tuning range. Earlier ideal-switch simulations suggested a wider range, but those results did not represent the parasitics of the PDK devices. With the real devices in the finalized Class-C tank (`Cpri = 410 fF`), the simulated tuning range is approximately 13.19% (`9.688–11.056 GHz`) across eight continuously overlapping bands (`+51.4` to `+63.2 MHz` overlap per step).
+The real switch off-capacitance has a significant effect on the tuning range. With real PDK devices, the finalized symmetric broadband Class-C tank (`Cpri = 485 fF`) tunes continuously across **9.743–10.768 GHz (`9.99%`)** with **`+30.8` to `+38.1 MHz` overlap** across every adjacent sub-band (`000`–`111`).
+
+![8-band tuning characteristic and sub-band overlap](docs/figures/tuning_curves.png)
 
 ### Tail network
 
-A spiral inductor and capacitor network is connected in the common-mode tail path. It is intended to present a high impedance near twice the oscillation frequency, shaping the second-harmonic tail voltage.
+A spiral inductor and capacitor network is connected in the common-mode tail path to present a high impedance near $2f_0$ and shape the second-harmonic tail voltage. The inductor is an 11-leg `TopMetal2` square spiral (`w = 8 µm`, `pitch = 12 µm`, `h0 = 41 µm`, `~90 µm` outer span, `TopMetal1` underpass).
 
-The tail spiral was also explored in openEMS. The initial EM geometry included a solid PEC sheet directly below the spiral. That sheet changed the extracted inductance substantially, so the current EM result should not be treated as a final representation of the intended on-chip structure. The SPICE model was retuned to place the impedance peak near the desired frequency, but the geometry still needs to be corrected and re-extracted.
+An initial openEMS geometry ([`em/tail_spiral_em.py`](em/tail_spiral_em.py)) placed a solid PEC sheet directly underneath the spiral, inducing image currents that collapsed inductance to `270.6 pH` (`Q = 13.7`). The corrected extraction ([`em/tail_spiral_em_sym.py`](em/tail_spiral_em_sym.py), `214,368` FDTD cells → [`em/tail_spiral_sym.s2p`](em/tail_spiral_sym.s2p), [`em/tail_spiral_sym.sub`](em/tail_spiral_sym.sub)) replaces that solid sheet with a 15 µm hollow perimeter ground ring (zero metal beneath the turns), yielding **`L_tail = 534.4 pH`, `R_series = 2.32 Ω`, `Q_tail = 29.5`, and `C_sub = 14.1 fF` at `20.45 GHz`** (extracted from series differential $Z_{\mathrm{diff}}$). Re-tuning `Ctail = 62 fF` places the in-circuit tail impedance peak (`2141.8 Ω @ 21.44 GHz` with `28 fF` core common-mode loading) cleanly across the `19.49–21.54 GHz` $2f_0$ tuning span. Note that while `tail_spiral_sym.s2p` spans `0.5–40 GHz`, the SPICE representation `tail_spiral_sym.sub` remains a single-frequency (`20.45 GHz`) $\pi$-equivalent subcircuit rather than a multi-pole rational fit.
 
 ### Output buffer
 
-A source-degenerated `sg13_lv_nmos` differential output buffer (`XM_b1/2`, `Reb = 18 Ω`, resistive-degenerated NMOS tail current source `XM_bt` + `Re_bt = 50 Ω`, AC-coupled via `Ccb = 42 fF`) isolates the transformer secondary from the external load. Replacing the earlier uncoupled common-emitter HBT buffer (`XQb1/2`) eliminates strong Class-AB common-mode rectification at $2f_0$ without adding any inductors or transformer area; the deliberate trade-off for this linearized small-signal operating point is modest delivered RF swing (`0.146–0.172 Vpp` across `2×50 Ω` pull-ups).
+A source-degenerated `sg13_lv_nmos` differential output buffer (`XM_b1/2`, `Reb = 18 Ω`, resistive-degenerated NMOS tail current source `XM_bt` + `Re_bt = 50 Ω`, AC-coupled via `Ccb = 18 fF`) isolates the transformer secondary from the external load. Because the corrected `Q_pri = 18.08` transformer nearly doubles tank swing (`1.975 Vpp,pri`, `1.830 Vpp,sec` mid-band), `Ccb` is scaled to `18 fF` to keep the buffer linear (`8.89%` SE THD mid-band, `2.67%` diff THD) without adding inductors or extra coil area; the deliberate trade-off is modest output power (`-14.32` to `-13.56 dBm` differential across `2×50 Ω` loads) with high isolation (`1.41 MHz` 360° VSWR `2:1` pulling, `-27.35 dB` differential `S22`).
 
 ## Simulation results
 
-The results below are from transistor-level transient simulations using IHP SG13G2 device models in ngspice. The passive elements were represented by EM-informed lumped SPICE subcircuits. They were **not** obtained from a fully broadband, directly coupled five-port EM model.
+The results below are from pre-layout transistor-level transient simulations using IHP SG13G2 PDK models in `ngspice` (`set num_threads=1`), comparing the earlier **Lumped-EM Baseline** (`em/xfmr_x185.sub` + `em/tail_spiral.sub`) against the **Finalized Symmetric Broadband EM** decks (`em/xfmr_x185_sym_vf2.sub` + `em/tail_spiral_sym.sub`) now committed in `netlists/allem_*.cir`.
 
-| Quantity | Simulated result | Notes |
-|---|---:|---|
-| Oscillation frequency | 9.69–11.06 GHz | `9.6884–11.0560 GHz` across all 8 switched-capacitor bands and varactor tuning |
-| Tuning range | 13.19% | Continuous coverage with `+51.4` to `+63.2 MHz` overlap across all adjacent bands |
-| Total DC power | 7.39–7.41 mW | Core + bias + NMOS buffer; `7.40 mW` at nominal mid-band (`allem_mid`) |
-| Buffered differential output power | −15.69 to −14.19 dBm | `−14.69 dBm` (`0.163 Vpp`) differential across `2×50 Ω` loads at mid-band |
-| Nominal mid-band frequency | 10.286 GHz | `10.2860 GHz` at Band `100`, `vtune = 0.6 V` |
-| Single-ended / diff harmonics (mid-band) | `−22.9 / −40.4 dBc` (`Buf SE H2/H3`) | `7.27%` buffer SE THD (down from `25.88%`); core `Pri SE H2/H3 = −57.2 / −37.7 dBc`, `Sec SE H2 = −68.9 dBc` |
+| Metric | Lumped-EM Baseline (`xfmr_x185` + `tail_spiral`) | Finalized Symmetric Broadband EM (`xfmr_x185_sym_vf2` + `tail_spiral_sym`) |
+|---|---:|---:|
+| **Supply Voltage ($V_{\mathrm{DD}}$)** | `1.2 V` | `1.2 V` |
+| **Nominal Mid-Band Frequency ($f_0$)** | `10.2860 GHz` (`Cpri = 410 fF`) | **`10.1952 GHz`** (`Band 100`, `Vtune = 0.6 V`, `Cpri = 485 fF`) |
+| **8-Band Tuning Span & Overlap** | `9.6884–11.0560 GHz` (`13.19%`, `+51.4` to `+63.2 MHz`) | **`9.7434–10.7679 GHz` (`9.99%`, `+30.8` to `+38.1 MHz` overlap)** |
+| **Total DC Power ($P_{\mathrm{DC}}$)** | `7.39–7.41 mW` (`7.40 mW` mid-band) | **`7.44–7.45 mW`** (`7.45 mW` mid-band) |
+| **Tank Differential Swing ($V_{\mathrm{pp,pri}} / V_{\mathrm{pp,sec}}$)** | `1.084 V / 1.025 V` (mid-band) | **`1.975 V / 1.830 V`** mid-band (`1.722–2.135 V` pri across bands) |
+| **Buffered Differential Output Power** | `−15.69` to `−14.19 dBm` (`−14.69 dBm` mid) | **`−14.32` to `−13.56 dBm`** (`−13.70 dBm` / `0.181 Vpp` across `2×50 Ω` mid) |
+| **Primary SE $H_2$** | `−39.04` to `−61.46 dBc` (`−57.20 dBc` mid) | **`−40.30` to `−54.19 dBc`** (`−43.99 dBc` mid-band, 40-pt sweep) |
+| **Primary / Secondary Diff $H_3$** | `−35.70` to `−46.37` / `−31.77` to `−34.30 dBc` | **`−35.83` to `−67.77` / `−30.22` to `−37.51 dBc`** (`−41.01 / −32.74 dBc` mid) |
+| **Buffer SE THD ($H_2 / H_3$ mid)** | `5.72%` to `8.55%` (`7.27%`, `−22.88 / −40.41 dBc`) | **`7.56%` to `9.82%`** (`8.89%`, `−21.45 / −31.50 dBc`, `Ccb = 18 fF`) |
+| **VSWR 2:1 Load-Pull & Buffer $S_{22}$** | `4.74 MHz` / `−29.32 dB` (`Zout = 94.24−j3.31 Ω`) | **`1.41 MHz` / `−27.35 dB`** (`Zout = 92.23−j2.76 Ω`) |
+| **Supply Pushing ($1.08\text{–}1.32\,\mathrm{V}$)** | `−7.21 MHz/V` | **`−3.3 MHz/V`** (`10.1960 → 10.1952 GHz`) |
+| **HBT Self-Heating & 8-Finger Thermal** | `+1.10 K` (`selft=1`); `+1.572 K` coupled center (`+0.01 MHz`) | `+0.512 K` (`8×1` uncoupled) → **`+1.102 K` coupled center (`−0.07 MHz`)** |
 
-These are **pre-layout simulation results**, not silicon measurements. The comparison with the reference paper is useful as a design benchmark, but it is not a like-for-like performance comparison: the output stages and delivered output power differ, and this design has not been laid out or extracted.
+These are **pre-layout simulation results**, not silicon measurements. Parametric Monte Carlo (`N = 30` across `011 @ 0 V` vs `100 @ 1.2 V` on the lumped-EM baseline) additionally gave mean overlap `+50.87 MHz` ($\sigma = 6.26\,\mathrm{MHz}$, $\min = +37.67\,\mathrm{MHz}$); the comparison with the reference paper remains a pre-layout architectural trade-off rather than a direct silicon comparison.
 
-### Tail-filter & zero-area harmonic mitigation results
+### Present passive EM & verification status
 
-With the capacitive Class-C base divider (`Ccp/Ccg = 100f/55f`), `Ctail` re-centered to `165 fF`, and the degenerated NMOS differential buffer (`Reb = 18 Ω`, `Ccb = 42 fF`), mid-band simulated single-ended second harmonics improved to `−57.20 dBc` on `outp`, `−68.91 dBc` on `secp`, and `−22.88 dBc` on `buf_outp` (vs `−44.2`, `−37.3`, and `−11.8 dBc` before mitigation, and compared against `−16.0 dBc` on `outp` in the no-tail-filter case), while differential `H3` improved by `5.5–5.8 dB` on primary (`−37.69 dBc`) and secondary (`−32.66 dBc`) tanks and `6.7 dB` at the buffer (`−40.40 dBc`), all with **zero added inductors** and lower total DC power (`7.40 mW` vs `7.65 mW`). Details, mathematical derivations, and corner comparisons (`TT`, `SS 1.08 V`, `FF 1.32 V −40°C`) are documented in `docs/harmonic_analysis.md`.
+- **Symmetric 3D EM Transformer ([`em/xfmr6_sym.py`](em/xfmr6_sym.py) → [`em/x185_sym_5port.s5p`](em/x185_sym_5port.s5p)):** Enforcing $x \leftrightarrow -x$ mirror symmetry and a closed halo guard ring eliminates port asymmetry ($|S_{44} - S_{55}| = 0.0000$ vs. `0.1897`), yielding $L_p = 338.32\,\mathrm{pH}$, $R_p = 1.22\,\Omega$, $Q_p = 18.08$, $L_s = 338.60\,\mathrm{pH}$, $R_s = 1.53\,\Omega$, $Q_s = 14.41$, and $|k_{\mathrm{diff}}| = 0.7782$ at `10.38 GHz`.
+- **Passive-by-Construction Broadband Vector Fitting ([`em/vf_xfmr_sym.py`](em/vf_xfmr_sym.py) → [`em/xfmr_x185_sym_vf2.sub`](em/xfmr_x185_sym_vf2.sub)):** SVD clamping ($\sigma \le 0.9990$) with `3` real + `6` complex poles (`fit_proportional=False`, `0.50–35.0 GHz`) achieves `raw_rms = 0.00044` (`is_passive = True`), matching `ngspice` `.ac` differential tank impedance within **`0.524%` (`10.3 GHz`), `0.029%` (`20.6 GHz`), and `0.125%` (`30.9 GHz`)**.
+- **Unshielded Tail Spiral ([`em/tail_spiral_em_sym.py`](em/tail_spiral_em_sym.py) → [`em/tail_spiral_sym.s2p`](em/tail_spiral_sym.s2p), [`em/tail_spiral_sym.sub`](em/tail_spiral_sym.sub)):** Replacing the solid PEC sheet beneath the coil with a `15 µm` hollow perimeter ring restores `L_tail = 534.4 pH`, `R_series = 2.32 Ω`, `Q_tail = 29.5`, and `C_sub = 14.1 fF` at `20.45 GHz` (`Z_diff` extraction), moving the in-circuit tail resonance (`Ctl = 62 fF`) to `2141.8 Ω @ 21.44 GHz` (though `tail_spiral_sym.sub` remains a single-frequency $\pi$ subcircuit rather than a multi-pole VF model).
 
-As noted in the 3D EM exploration section below, the SPICE tail model reflects a fixed-frequency lumped fit around the openEMS geometry whose solid PEC ground sheet still needs correction before treating its extracted inductance as final.
+![Steady-state time-domain waveforms at nominal mid-band](docs/figures/steady_state_waveforms.png)
+
+### Harmonic mitigation & cold-start results
+
+Combining the capacitive Class-C base divider (`Ccp/Ccg = 100f/55f`), the unshielded `534.4 pH` (`Q = 29.5`) tail spiral (`Ctail = 62 fF`), the passive broadband transformer macromodel (`xfmr_x185_sym_vf2.sub`), and the degenerated NMOS differential buffer (`Reb = 18 Ω`, `Ccb = 18 fF`) reduces single-ended buffer 2nd harmonic at mid-band from `−11.8` to `−21.45 dBc` (SE THD `25.88% → 8.89%`, and `30.2% → 9.5%` at top band) and cuts `Pri Diff H3` from `−32.2` to `−41.01 dBc` and `Sec Diff H3` from `−26.9` to `−32.74 dBc` with lower total DC power (`7.45 mW` vs. `7.65 mW` pre-fix baseline). Unseeded `I_kick` cold startup (zero `.ic`) is verified at `TT 1.20 V 27°C`, `SS 1.08 V 27°C`, and `FF 1.32 V −40°C`. Full derivations, ablation, and 40-point / electrothermal data are documented in [`docs/harmonic_analysis.md`](docs/harmonic_analysis.md).
+
+![Harmonic suppression and buffer THD reduction before vs after mitigation](docs/figures/harmonic_spectrum.png)
+
+![Broadband VF2 transformer match, unshielded tail trap resonance, and cold-start PVT envelopes](docs/figures/impedance_and_startup.png)
 
 ### Cross-simulator check
 
 I compared an HBT-core configuration with the transformer and tail passive models in ngspice and Xyce, using a fixed secondary tuning capacitor rather than the full MOS tuning bank. The two simulators produced oscillation frequencies of approximately 10.436 GHz and 10.427 GHz, respectively.
 
-This was a limited cross-check of the HBT-plus-passive configuration. It does not mean that the complete design runs identically in both simulators: the PDK MOS and varactor models caused separate compatibility problems in Xyce.
+This was a limited cross-check of the earlier HBT-plus-lumped-EM passive configuration (`xfmr_x185.sub` + `tail_spiral.sub`, plus `test_xyce_nx4.cir` / `vco_f23_ngspice.cir`), not the multi-pole `xfmr_x185_sym_vf2.sub` macromodel. It does not mean that the complete design runs identically in both simulators: the PDK MOS and varactor models caused separate compatibility problems in Xyce.
 
 ## Open-source EDA work and toolchain issues
 
@@ -98,65 +116,54 @@ The coupled-inductor transformer also exposed initialization sensitivity. In Xyc
 
 These problems were not circuit-design improvements by themselves, but they consumed significant debugging effort and shaped which simulations were practical.
 
-## 3D EM exploration and model limitations
+## 3D EM exploration and resolved passive models
 
-The transformer and tail spiral were modelled with openEMS. Unlike a turnkey multiport HFSS workflow, the openEMS work required individual port excitations and separate post-processing to assemble the multiport data. The resulting Touchstone files and geometry views were then used to build and inspect the circuit-level passive models.
+The transformer and tail spiral were modelled with openEMS using individual port excitations and multiport S-parameter post-processing. The initial exploratory extractions revealed three geometry and macro-modeling defects, all of which are resolved in the active `allem_*.cir` simulation decks (`*_sym.*` / `*_vf2.sub`):
 
-The EM work also revealed defects in the initial geometries:
+| Passive Structure | Initial Exploratory Model (Retained for Reference) | Finalized Model (Used in `netlists/allem_*.cir`) | Verified Improvement |
+|---|---|---|---|
+| **1:1 Stacked Transformer** (`D_out = 185 µm`, `W = 20 µm`, `TM2/TM1`) | `em/xfmr6.py` → `x185_5port.s5p` / lumped `xfmr_x185.sub` (`XMAX` truncated at `55 µm`, left-only ground strip, single-freq `R-L-K`) | `em/xfmr6_sym.py` + `vf_xfmr_sym.py` → `x185_sym_5port.s5p` / `xfmr_x185_sym_vf2.sub` (halo guard ring, `3R+6C` passive VF) | `S44 vs. S55` asymmetry: `0.1897 → 0.0000`; `Lp = 338.3 pH`, `Qp = 18.08`, `Ls = 338.6 pH`, `Qs = 14.41`, $\lvert k_{\mathrm{diff}} \rvert = 0.7782$; VF2 `.ac` error `0.524% / 0.029% / 0.125%` (`f0/2f0/3f0`) |
+| **Tail Spiral Inductor** (`11`-leg `TM2`, `w = 8 µm`, `p = 12 µm`, `~90 µm`) | `em/tail_spiral_em.py` → `tail_spiral.s2p` / `tail_spiral.sub` (solid PEC sheet directly beneath turns) | `em/tail_spiral_em_sym.py` → `tail_spiral_sym.s2p` / `tail_spiral_sym.sub` (`15 µm` hollow perimeter ring, zero under-coil PEC) | `L_tail`: `270.6 → 534.4 pH`; `Q_tail`: `13.7 → 29.5` at `20.45 GHz`; `C_sub`: `25.0 → 14.1 fF`; in-circuit peak `431 → 2142 Ω` (`Ctl = 62 fF`) |
 
-**Transformer ground-return asymmetry.** The initial transformer model did not have a symmetric ground-return frame. The extracted multiport data showed port asymmetry, and the common-mode response contained an unexpected resonance around 14 GHz when the centre-tap port was grounded. The geometry needs to be made symmetric and re-simulated before using those common-mode results as a design reference.
+1. **Transformer ground-return asymmetry (Resolved):** `em/xfmr6_sym.py` and `em/assemble_5port_sym.py` enforce exact $x \leftrightarrow -x$ mirror symmetry (`XMIN, XMAX = ±(o+45)`) and a closed halo guard ring, eliminating the `~14.2 GHz` common-mode skew and port asymmetry.
+2. **Tail spiral ground plane (Resolved):** `em/tail_spiral_em_sym.py` removes all PEC metal beneath the spiral turns, recovering the full unshielded inductance and doubling $Q_{\mathrm{tail}}$ at $2f_0$.
+3. **Narrowband passive fitting (Resolved for transformer up to `35 GHz`):** `em/vf_xfmr_sym.py` clamps the tiny `0.023%` FDTD numerical overshoot ($\max(\sigma) = 1.00023 \to \le 0.9990$) and synthesizes `em/xfmr_x185_sym_vf2.sub` (`raw_rms = 0.00044`, `is_passive = True` by construction), capturing interwinding capacitance and high-order pole dispersion through $3f_0$. Note that `em/tail_spiral_sym.sub` remains a single-frequency (`20.45 GHz`) lumped $\pi$-network (`L, R, Csub1, Csub2`) rather than a broadband VF subcircuit.
 
-**Tail spiral ground plane.** The initial tail-spiral model placed a solid PEC sheet underneath the spiral. This altered the inductance through induced image currents and did not represent the intended substrate and shielding arrangement. The ground structure needs to be revised, then the spiral re-extracted.
-
-**Narrowband passive fitting.** The transformer Touchstone data was reduced to a frequency-independent lumped R-L-coupling model fitted around 10.25 GHz. The model omits important broadband effects, including interwinding and substrate capacitances. Its accuracy degrades away from the fitting frequency, so predictions around the second and third harmonics are less reliable than the fundamental-frequency result suggests.
-
-These findings are documented because they are part of the engineering outcome: the EM models were useful for exploration, but the first extracted structures were not ready to be treated as final layout passives.
+The original exploratory EM files remain in `em/` solely to preserve reproducibility for the earlier reference decks (`test_xyce_nx4.cir`, `vco_f23_ngspice.cir`).
 
 ## What is complete and what is not
 
 ### Completed
 
-- Developed the pre-layout cross-coupled SiGe HBT VCO architecture and transistor-level simulation decks.
-- Integrated IHP SG13G2 HBT, MOS switch, MOS buffer, and varactor models in `ngspice`.
-- Implemented and verified zero-area harmonic mitigation (`Class-C` capacitive base divider, `ctail = 165 fF` retune, and degenerated NMOS differential output buffer) across all 5 simulation corners, all 8 tuning bands (continuous `+51.4` to `+63.2 MHz` overlap), and cold `I_kick` startup at `TT`, `SS 1.08 V`, and `FF 1.32 V −40°C`.
-- Explored the transformer and tail spiral in 3D openEMS models and generated Touchstone data.
-- Built lumped SPICE passive models for transient circuit simulation.
-- Cross-checked a reduced HBT-plus-passives configuration between ngspice and Xyce.
-- Investigated and documented device-model, simulator, EM-geometry and macro-model limitations.
+- Developed the pre-layout Class-C cross-coupled SiGe HBT VCO architecture and full-PDK simulation decks (`ngspice` with `set num_threads=1`).
+- Resolved the openEMS transformer asymmetry, removed the tail-spiral under-coil PEC sheet, and synthesized a strictly passive broadband `(3R, 6C)` Vector Fitting macromodel (`xfmr_x185_sym_vf2.sub`, `0.5–35 GHz`).
+- Verified all 5 corners, 40-point 8-band tuning (`9.743–10.768 GHz`, `+30.8` to `+38.1 MHz` overlap), unseeded `I_kick` cold startup (`TT 1.20 V`, `SS 1.08 V`, `FF 1.32 V −40°C`), VSWR `2:1` load-pull (`1.41 MHz`), buffer `S22` (`−27.35 dB`), supply pushing (`−3.3 MHz/V`), and 8-finger coupled electrothermal stability (`npn13G2l_5t`).
+- Cross-checked a reduced HBT-plus-passives configuration between `ngspice` and `Xyce`.
 
 ### Not completed
 
 - No physical layout of this IHP SG13G2 transformer VCO was created.
-- DRC, LVS and parasitic extraction were not run.
-- The transformer and tail-spiral EM geometries have known issues and need to be corrected and re-extracted.
-- The current transformer macro-model is not a broadband model of the complete EM structure.
-- No authoritative autonomous-oscillator phase-noise result was obtained. The available ngspice and Xyce workflows did not provide a validated PSS/PNOISE or harmonic-balance periodic-noise path for this design.
-- No verified phase-noise figure, oscillator FoM or FoM-with-tuning-range is claimed.
-
-A Python impulse-injection experiment was also explored on an ideal-switch version of the circuit. It was not a validated cyclostationary phase-noise analysis and is not presented as a phase-noise result.
+- DRC, LVS, and RCLK parasitic extraction were not run.
+- High-temperature (`>= 85°C`) full-PDK transient corners remain blocked in `ngspice` by the `mosvar.osdi` well-node `NaN` issue.
+- No authoritative autonomous-oscillator phase-noise result was obtained (no PSS/PNOISE or harmonic-balance periodic-noise path); no verified phase-noise figure, FoM, or FoM_T is claimed.
 
 ## Possible next steps
 
-The main work needed to take this beyond the current pre-layout stage is:
-
-1. Correct the transformer ground-return geometry and the tail-spiral ground/shield geometry, then rerun the openEMS simulations.
-2. Replace the narrowband transformer fit with a passive, broadband model suitable for the fundamental and relevant harmonics.
-3. Clean up the PDK include structure and make the simulation setup reproducible without machine-specific paths.
-4. Complete a physical layout, run DRC and LVS, and extract parasitics for circuit re-simulation.
-5. Use a suitable autonomous-oscillator PSS/PNOISE or harmonic-balance periodic-noise tool to obtain an authoritative phase-noise result.
+1. Complete a physical layout of the finalized symmetric EM structures and PDK actives, run DRC/LVS, and re-simulate with full RCLK parasitic extraction.
+2. Verify autonomous phase noise ($\mathcal{L}(\Delta f)$ and FoM) across all bands using a commercial/HB PSS+PNOISE flow (`SpectreRF` / `ADS` / `Xyce` HB if varactor compatibility is added).
+3. Resolve elevated-temperature `mosvar.osdi` convergence to extend verification across `−40°C` to `+125°C` automotive/industrial corners.
 
 ## Repository contents
 
-The repository is organized into dedicated folders for circuit decks, device-model support files, 3D EM assets, and result summaries:
-
-- `netlists/allem_mid.cir`, `netlists/allem_bot.cir`, `netlists/allem_top.cir`, `netlists/allem_load25.cir`, `netlists/allem_load100.cir` — real-PDK VCO transient decks (`netlists/.spiceinit` for `ngspice`).
+- `netlists/allem_mid.cir`, `netlists/allem_bot.cir`, `netlists/allem_top.cir`, `netlists/allem_load25.cir`, `netlists/allem_load100.cir` — real-PDK VCO transient decks using `xfmr_x185_sym_vf2.sub` and `tail_spiral_sym.sub` (`netlists/.spiceinit` for `ngspice`).
 - `results/all_em_verified_results.json` — corner-run summary results.
 - `netlists/vco_f23_ngspice.cir`, `netlists/test_xyce_nx4.cir` — earlier lumped and cross-simulator decks.
-- `em/xfmr6.py`, `em/x185_model.xml`, `em/x185_5port.s5p`, `em/xfmr_x185.sub` — transformer EM model, Touchstone data and SPICE representation.
-- `em/tail_spiral_em.py`, `em/tail_spiral_model.xml`, `em/tail_spiral.s2p`, `em/tail_spiral.sub` — tail-spiral EM model, Touchstone data and SPICE representation.
-- `em/assemble_5port.py`, `em/assemble_spiral.py`, `em/spiral_L.py` — Touchstone processing, passive-model assembly and analytical spiral-inductance estimate.
+- `em/xfmr6_sym.py`, `em/assemble_5port_sym.py`, `em/x185_sym_5port.s5p`, `em/vf_xfmr_sym.py`, `em/xfmr_x185_sym_vf2.sub` — finalized symmetric transformer openEMS model, 5-port Touchstone data, and strictly passive broadband VF2 SPICE macromodel.
+- `em/tail_spiral_em_sym.py`, `em/tail_spiral_sym.s2p`, `em/tail_spiral_sym.sub` — finalized unshielded tail-spiral openEMS model, Touchstone data, and SPICE subcircuit.
+- `em/xfmr6.py`, `em/x185_model.xml`, `em/x185_5port.s5p`, `em/xfmr_x185.sub`, `em/tail_spiral_em.py`, `em/tail_spiral_model.xml`, `em/tail_spiral.s2p`, `em/tail_spiral.sub`, `em/assemble_5port.py`, `em/assemble_spiral.py`, `em/spiral_L.py` — earlier baseline EM exploration files preserved for reference.
 - `models/` — local IHP SG13G2 SPICE device-model libraries and parameter files.
-- `docs/harmonic_analysis.md` — deep spectrum analysis, mathematical derivations for 2nd/3rd harmonics, and SPICE-tested mitigation trade-offs.
+- `docs/harmonic_analysis.md` — deep spectrum analysis, mathematical derivations, mitigation trade-offs, and Section 5 symmetric broadband EM + electrothermal results.
+- `docs/figures/` — MATLAB-style simulation plots (`tuning_curves.png`, `steady_state_waveforms.png`, `harmonic_spectrum.png`, `impedance_and_startup.png`) rendered directly from `ngspice` data.
 
 The repository also preserves earlier GPDK045 NMOS VCO precursor material (`A08_CC_VCO_Cell.gds` and `README_old.md`) created with the earlier Cadence/HFSS workflow. That work was a precursor and is **not** the physical layout of the IHP SG13G2 transformer-coupled design described here; the IHP design itself has no GDS layout in this repository.
 

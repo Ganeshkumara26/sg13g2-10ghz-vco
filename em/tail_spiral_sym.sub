@@ -1,0 +1,8 @@
+* OpenEMS 3D FDTD Extracted Tail Spiral Inductor (tail_spiral_sym)
+* Evaluated at 20.5 GHz (2*f0 harmonic)
+.subckt tail_spiral_sym n1 n2 gnd
+L1 n1 int 5.343949e-10
+R1 int n2 2.3239
+Csub1 n1 gnd 1.407473e-14
+Csub2 n2 gnd 1.407473e-14
+.ends tail_spiral_sym

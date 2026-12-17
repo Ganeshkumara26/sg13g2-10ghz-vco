@@ -1,7 +1,7 @@
 * All-EM Class-F23 VCO with 100% Real PDK Models
-.param vdd=1.2 cpri=410f ccp=100f ccg=55f
+.param vdd=1.2 cpri=485f ccp=100f ccg=55f
 .param vb0=0.0 vb1=0.0 vb2=1.2 vtune=0.6
-.param Nxc=8 Nxr=1 Nxt=10 rdt=20 iref=0.45m rbf=3k cbf=5p ctail=165f cbyp=2p cts=150f
+.param Nxc=8 Nxr=1 Nxt=10 rdt=20 iref=0.45m rbf=3k cbf=5p ctail=62f cbyp=2p cts=150f
 .param rload_rf=50.0
 
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib' mos_tt
@@ -10,11 +10,11 @@
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib' res_typ
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib' cap_typ
 
-.include ../em/xfmr_x185.sub
-.include ../em/tail_spiral.sub
+.include ../em/xfmr_x185_sym_vf2.sub
+.include ../em/tail_spiral_sym.sub
 
 VDD vdd 0 {vdd}
-XXFMR outp outn vdd secp secn 0 xfmr_x185
+XXFMR outp outn vdd secp secn xfmr_x185_sym_vf2
 Cpri outp outn {cpri}
 
 Vc1 outp c1 0
@@ -29,7 +29,7 @@ Ccg_n b2 0 {ccg}
 Rb_cc1 vdd b1 6k
 Rb_cc2 vdd b2 6k
 
-XTAIL tail tsrc 0 tail_spiral
+XTAIL tail tsrc 0 tail_spiral_sym
 Ctl tail tsrc {ctail}
 Cbyp tsrc 0 {cbyp}
 Cts tsrc 0 {cts}
@@ -72,8 +72,8 @@ Rdc2_n sw2_n 0 50Meg
 XVAR secp vtune_node secn 0 sg13_hv_svaricap Nx=6 w=9.74u l=0.6u
 
 * Degenerated NMOS differential buffer with resistive-degenerated NMOS tail (zero extra coil area)
-Ccbp secp b_in_p 42f
-Ccbn secn b_in_n 42f
+Ccbp secp b_in_p 18f
+Ccbn secn b_in_n 18f
 Rbb_top vdd vb_buf 8k
 Rbb_bot vb_buf 0 56k
 Cbb_byp vb_buf 0 300f

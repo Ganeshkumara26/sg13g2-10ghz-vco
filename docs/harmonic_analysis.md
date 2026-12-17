@@ -91,7 +91,7 @@ $$\frac{V_{\text{sec}}(j\omega)}{V_{\text{pri}}(j\omega)} = \frac{k\sqrt{L_2/L_1
 
 Evaluating the actual extracted network matrices (`em/xfmr_x185.sub`: $L_{\text{pri,diff}} = 360.88\text{ pH}$, $L_{\text{sec,diff}} = 362.32\text{ pH}$, $|k_{\text{diff}}| = 0.7899$; and `em/x185_5port.s5p` with CT AC-grounded) under the three corner capacitive loads (`Cpri = 415 fF`, `Csec = 200 / 315 / 455 fF`):
 
-| Corner ($f_0$) | Model | Pole $\omega_1 / 2\pi$ (GHz) | Pole $\omega_2 / 2\pi$ (GHz) | Ratio $\omega_2/\omega_1$ | $|Z_{\text{diff}}(3f_0) / Z_{\text{diff}}(f_0)|$ | $|V_{\text{sec}}/V_{\text{pri}}|$ at $3f_0$ | Observed `vdiff_pri H3` / `vdiff_sec H3` |
+| Corner ($f_0$) | Model | Pole $\omega_1 / 2\pi$ (GHz) | Pole $\omega_2 / 2\pi$ (GHz) | Ratio $\omega_2/\omega_1$ | $\lvert Z_{\text{diff}}(3f_0) / Z_{\text{diff}}(f_0) \rvert$ | $\lvert V_{\text{sec}}/V_{\text{pri}} \rvert$ at $3f_0$ | Observed `vdiff_pri H3` / `vdiff_sec H3` |
 |---|---|---:|---:|---:|---:|---:|---:|
 | **Band `000` (`11.07 GHz`)** | `subckt` / `EM` | `11.19` / `10.99` | `36.40` / `36.81` | `3.25` / `3.35` | `-26.8 dB` / `-32.2 dB` | `2.71` / `3.80` (`+8.7..+11.6 dB`) | `-40.0 dBc` / `-29.0 dBc` |
 | **Band `100` (`10.28 GHz`)** | `subckt` / `EM` | `10.38` / `10.18` | `31.36` / `31.96` | `3.02` / `3.14` | `-19.6 dB` / `-21.3 dB` | `1.15` / `1.45` (`+1.2..+3.2 dB`) | `-32.2 dBc` / `-26.9 dBc` |
@@ -144,7 +144,7 @@ $$\Delta f_{3\text{dB}} = \frac{f_{\text{trap}}}{Q_{\text{tail}}} \approx \frac{
 
 Across the `13.56%` VCO tuning span (`9.66–11.07 GHz`), the 2nd harmonic sweeps **`2.81 GHz`** (`19.33–22.14 GHz`), nearly **twice** the trap's 3-dB bandwidth:
 
-| Band | $2f_0$ (GHz) | Subckt $\|Z_{\text{tail}}(2f_0)\|$ ($\Omega$, phase) | `tail_spiral.s2p` $\|Z_{\text{tail}}(2f_0)\|$ ($\Omega$) | Observed `outp SE H2` | Observed `secp SE H2` |
+| Band | $2f_0$ (GHz) | Subckt $\lvert Z_{\text{tail}}(2f_0) \rvert$ ($\Omega$, phase) | `tail_spiral.s2p` $\lvert Z_{\text{tail}}(2f_0) \rvert$ ($\Omega$) | Observed `outp SE H2` | Observed `secp SE H2` |
 |---|---:|---:|---:|---:|---:|
 | **`111` (Bot)** | `19.326` | `180.2 Ω (+63.5°)` | `132.4 Ω` | `-31.6 dBc` | `-27.6 dBc` |
 | **`100` (Mid)** | `20.560` | `393.3 Ω (+33.1°)` | `274.1 Ω` | **`-44.2 dBc`** | **`-37.3 dBc`** |
@@ -169,7 +169,7 @@ All seven mitigation options below were tested directly in `ngspice` on the real
 | **`A0` Baseline (`allem_mid`)** | `10.2798` | `1.170` | `7.65` | `-12.5` | `-44.2` | `-32.2` | `-26.9` | `-11.8 / -33.7` | `-54.9 / -33.7` |
 | **`F1g` 1:1 On-Chip Output Balun + `3f0` Shunt Notch + `Ctl=195f` *(Best Overall RF Output)*** | `10.3022` | `1.137` | `7.53` | **`-9.6`** | `-43.0` | **`-45.6`** | **`-40.7`** | **`-62.9 / -40.1`** | **`-61.9 / -37.9`** |
 | **`F4` Primary Series-$3f_0$ Shunt Notch (`275f + 102f/261p/3.36Ω`)** | `10.2916` | `1.129` | `7.53` | `-12.7` | `-43.0` | **`-45.8`** | **`-40.6`** | `-12.8 / -24.7` | `—` |
-| **`F1f` Shared-$2f_0$ Buffer Tail Trap (`Reb=50Ω, L=500p\|\|120f`) + Diff LC Buffer Load (`450p + 266f`)** | `10.2762` | `1.168` | `7.85` | `-12.8` | `-43.7` | `-32.1` | `-26.9` | **`-26.3`** `/ -28.0` | **`-63.2`** `/ -27.9` |
+| **`F1f` Shared-$2f_0$ Buffer Tail Trap (`Reb=50Ω, L=500p // 120f`) + Diff LC Buffer Load (`450p + 266f`)** | `10.2762` | `1.168` | `7.85` | `-12.8` | `-43.7` | `-32.1` | `-26.9` | **`-26.3`** `/ -28.0` | **`-63.2`** `/ -27.9` |
 | **`F1d` Differential LC Buffer Tank Only (`L=450p, C=266f`, `Reb=82Ω`)** | `10.2799` | `1.170` | `7.64` | `-12.5` | `-43.7` | `-32.2` | `-26.9` | `-13.9 /` **`-48.4`** | **`-63.4 / -47.7`** |
 | **`F3` Transformer Pole Rebalance (`Cpri=520f`, Band `001` shift)** | `9.7495` | `1.003` | `7.31` | `-14.2` | `-29.6` | **`-39.3`** | `-29.1` | `-15.8 / -26.5` | `—` |
 | **`F7` Class-C Capacitive Base Tap (`Ccc=120f/60f`, `Vbias=1.0V`)** | `10.4439` | `1.089` | **`7.35`** | `-12.9` | **`-44.7`** | **`-35.7`** | **`-31.2`** | `-12.2 / -32.6` | `-53.3 / -32.7` |
@@ -236,3 +236,32 @@ Additional verification on the finalized topology (`ngspice`, `set num_threads=1
 - **8-Band Tuning Continuity (24 points, `000`–`111`, `vtune = 0.0/0.6/1.2 V`):** Sweeps monotonically from **`9.6884 GHz`** (`111`) to **`11.0560 GHz`** (`000`) (`1.3676 GHz`, `13.19%`), with **`+51.4 MHz` to `+63.2 MHz` overlap** across every adjacent sub-band and zero blind spots.
 - **Unseeded Startup & PVT Corners (`no .ic`, `25 µA / 100 ps` differential `Ikick`):** Verified cold startup and steady-state harmonics match `.ic` runs identically at `TT 1.2 V 27°C` (`top`, `mid`, `bot`), **`SS 1.08 V 27°C`** (`mid`: `10.2667 GHz`, `0.906 Vpp`, `5.44 mW`; `bot`: `9.6824 GHz`, `0.727 Vpp`, `5.43 mW`), and **`FF 1.32 V -40°C`** (`top`: `11.1034 GHz`, `1.467 Vpp`, `10.10 mW`).
 - **Remaining physical trade-off without inductors:** Differential output power delivered across `2×50 Ω` pull-ups decreases from `-9.7 dBm` (`0.288 Vpp`) to `-14.69 dBm` (`0.163 Vpp`) at mid-band because the linearized NMOS diff pair uses lower bias current (`Pdc` improves `-3.3%` from `7.65` to `7.40 mW`) and smaller `Ccb` (`42 fF`) to preserve Class-A linearity (`THD 25.88% → 7.27%`). Recovering `+5 dB` higher RF output without degrading `H2` requires either higher buffer tail current or an on-chip output balun (`F1g`), which adds coil area.
+
+---
+
+## 5. Symmetric Broadband EM Upgrade & 8-Finger Electrothermal Verification
+
+Following the Section 2.2 EM audit, both passive extraction defects and the narrowband lumped-fit limitation were resolved directly in `openEMS` and `ngspice` without increasing spiral footprint:
+
+1. **Symmetric 5-Port Transformer (`em/xfmr6_sym.py`, `em/assemble_5port_sym.py` → `em/x185_sym_5port.s5p`):**
+   - Enforced exact $x \leftrightarrow -x$ mirror symmetry (`XMIN, XMAX = ±(o+45)`) and a closed halo guard ring, eliminating the `-137.5..-127.5 µm` ground-frame skew (`|S44 - S55| = 0.0000` vs. `0.1897` previously). Extracted at `10.38 GHz`: $L_{\mathrm{pri}} = 338.32\,\mathrm{pH}$, $Q_{\mathrm{pri}} = 18.08$, $L_{\mathrm{sec}} = 338.60\,\mathrm{pH}$, $Q_{\mathrm{sec}} = 14.41$, $|k_{\mathrm{diff}}| = 0.7781$.
+2. **Strictly Passive Broadband Vector Fitting (`em/vf_xfmr_sym.py` → `em/xfmr_x185_sym_vf2.sub`):**
+   - Projected the $0.023\%$ FDTD numerical overshoot ($\max(\sigma) = 1.000230 \to \le 0.9990$) via SVD prior to Vector Fitting (`n_poles_real=3`, `n_poles_cmplx=6`, `fit_proportional=False`), producing a **passive-by-construction** (`is_passive = True`) 5-port macromodel across `0.5–35.0 GHz`. `ngspice` `.ac` differential tank impedance error vs. `x185_sym_5port.s5p` drops from `30.5%` (earlier passivity-perturbed fit) to **`0.524%` at `10.3 GHz`** ($437.60$ vs. $439.50\,\Omega$), **`0.029%` at `20.6 GHz`** ($6.49\,\Omega$), and **`0.125%` at `30.9 GHz`** ($46.40$ vs. $46.42\,\Omega$).
+3. **Unshielded Tail Spiral (`em/tail_spiral_em_sym.py` → `em/tail_spiral_sym.s2p`, `em/tail_spiral_sym.sub`):**
+   - Replaced the solid PEC sheet beneath the turns with a $15\,\mu\mathrm{m}$ hollow perimeter ground ring, lifting `20.45 GHz` inductance from `270.6 pH` (`Q = 13.7`) to **`534.4 pH` (`R = 2.32 Ω`, `Q_tail = 29.5`, `C_sub = 14.1 fF`)**.
+4. **Updated Full-Symmetry Decks (`Cpri = 485 fF`, `Ctl = 62 fF`, `Ccb = 18 fF`):**
+   - Because $Q_{\mathrm{pri}}$ rises from `13.2` to `18.08` and $|Z_{\mathrm{tail}}(2f_0)|$ peaks at `2142 Ω @ 21.44 GHz` (with `28 fF` core common-mode loading), `Vpp,pri` nearly doubles (`1.084 V → 1.975 V` mid-band), `Ccb` was scaled down to `18 fF` to prevent buffer overdrive, and `Cpri` / `Ctl` were re-centered to `485 fF` / `62 fF`.
+
+### Final Symmetric Broadband EM Corner & Harmonic Summary (`ngspice`)
+
+| Deck / Condition | $f_0$ (GHz) | $V_{\text{pp,pri}} / V_{\text{pp,sec}}$ (V) | $P_{\text{DC}}$ (mW) | $P_{\text{out,diff}}$ (dBm) | `PriSE H2/H3` (dBc) | `SecSE H2/H3` (dBc) | `PriDF / SecDF H3` (dBc) | `BufSE H2/H3` (dBc) | `BufSE THD` (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`allem_mid` (`Band 100`, `50 Ω`)** | `10.1952` | `1.975 / 1.830` | `7.45` | `-13.70` | `-43.99 / -41.04` | `-42.23 / -32.69` | `-41.01 / -32.74` | `-21.45 / -31.50` | `8.89` |
+| **`allem_top` (`Band 000`, `50 Ω`)** | `10.7680` | `2.135 / 1.835` | `7.45` | `-13.56` | `-43.79 / -47.92` | `-44.54 / -37.24` | `-48.06 / -37.32` | `-21.26 / -28.15` | `9.51` |
+| **`allem_bot` (`Band 111`, `50 Ω`)** | `9.7434` | `1.722 / 1.685` | `7.44` | `-14.32` | `-43.30 / -35.83` | `-40.58 / -30.61` | `-35.83 / -30.60` | `-22.58 / -37.87` | `7.56` |
+| **`allem_load25` (`Band 100`, `25 Ω`)** | `10.1957` | `1.976 / 1.830` | `7.45` | `-16.47` | `-44.06 / -41.05` | `-42.32 / -32.70` | `-41.02 / -32.75` | `-20.91 / -30.06` | `9.55` |
+| **`allem_load100` (`Band 100`, `100 Ω`)** | `10.1942` | `1.974 / 1.829` | `7.44` | `-11.19` | `-43.83 / -41.01` | `-42.03 / -32.68` | `-40.99 / -32.73` | `-22.60 / -34.61` | `7.66` |
+
+- **40-Point 8-Band Tuning Continuity (`000`–`111`, `Vtune ∈ {0.0, 0.3, 0.6, 0.9, 1.2} V`):** Continuous coverage from **`9.7434` to `10.7679 GHz`** (`9.99%` TR) with **`+30.76` to `+38.11 MHz`** overlap across all 7 adjacent sub-band transitions; `PriSE H2` spans `-54.19` to `-40.30 dBc`, `SecDF H3` `-37.51` to `-30.22 dBc`, and `BufSE THD` `7.56%` to `9.82%`.
+- **Buffer Isolation, Supply Pushing, & Unseeded Startup:** Differential `S22 = -27.35 dB` (`Z_out,diff = 92.23 - j2.76 Ω` at `10.195 GHz`), 8-phase $360^\circ$ complex **VSWR `2:1` pulling = `1.41 MHz`** (`10.19430–10.19571 GHz`), supply pushing (`1.08–1.32 V`) = **`-3.3 MHz/V`** (`10.1960 → 10.1952 GHz`), and zero-`.ic` `Ikick` cold startup succeeds at `TT 1.20 V 27°C` (`10.1951 GHz`, `1.976 Vpp`), `SS 1.08 V 27°C` (`bot`: `9.7357 GHz`, `1.540 Vpp`, `5.48 mW`), and `FF 1.32 V -40°C` (`top`: `10.8011 GHz`, `2.377 Vpp`, `10.15 mW`).
+- **8-Finger Coupled Electrothermal Verification (`npn13G2l_5t`):** Splitting `XQ1/XQ2` into `8 × (Nx=1, selft=1)` with `Balanethiram (2016)` static inter-finger coupling ($c_{ij} \in [0.04, 0.23]$) and `Müller (2022)` $\alpha_{P_D} = 6.3\,\mathrm{W}^{-1}$ raises center-finger temperature rise from `+0.512 K` (uncoupled `8×1`) to **`+1.102 K`** (vs. `+0.915 K` outer fingers `1/8`), shifting frequency by only `-0.07 MHz` (`10.14583 → 10.14576 GHz`; `selft=0` = `10.14607 GHz`, `7.448–7.449 mW`).
