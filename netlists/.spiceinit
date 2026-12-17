@@ -1,4 +1,5 @@
 set ngbehavior=hsa
+set num_threads=1
 osdi /ihp-sg13g2/libs.tech/ngspice/va/psp103/psp103.osdi
 osdi /ihp-sg13g2/libs.tech/ngspice/va/psp103_nqs/psp103_nqs.osdi
 osdi /ihp-sg13g2/libs.tech/ngspice/va/mosvar/mosvar.osdi

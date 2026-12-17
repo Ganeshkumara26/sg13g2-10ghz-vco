@@ -1,7 +1,7 @@
 * All-EM Class-F23 VCO with 100% Real PDK Models
-.param vdd=1.2 cpri=390f
+.param vdd=1.2 cpri=410f ccp=100f ccg=55f
 .param vb0=0.0 vb1=0.0 vb2=1.2 vtune=0.6
-.param Nxc=8 Nxr=1 Nxt=10 rdt=20 iref=0.45m rbf=3k cbf=5p ctail=185f cbyp=2p cts=150f
+.param Nxc=8 Nxr=1 Nxt=10 rdt=20 iref=0.45m rbf=3k cbf=5p ctail=165f cbyp=2p cts=150f
 .param rload_rf=100.0
 
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib' mos_tt
@@ -10,10 +10,6 @@
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib' res_typ
 .lib '/tmp/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib' cap_typ
 
-.include ../models/typ_params.inc
-.param le=2.5e-6 dtemp=0 Ny=1 we=0.12e-6 El=2.5 selft=0 sw_nqs=0
-.include ../models/npn13g2l_flat.lib
-.include ../models/sg13g2_svaricaphv_mod.lib
 .include ../em/xfmr_x185.sub
 .include ../em/tail_spiral.sub
 
@@ -23,8 +19,15 @@ Cpri outp outn {cpri}
 
 Vc1 outp c1 0
 Vc2 outn c2 0
-XQ1 c1 outn tail 0 npn13G2l Nx={Nxc}
-XQ2 c2 outp tail 0 npn13G2l Nx={Nxc}
+* Class-C capacitive base divider (zero added inductor area; clamps reverse Vbc)
+XQ1 c1 b1 tail 0 npn13G2l Nx={Nxc}
+XQ2 c2 b2 tail 0 npn13G2l Nx={Nxc}
+Ccp_cc outn b1 {ccp}
+Ccn_cc outp b2 {ccp}
+Ccg_p b1 0 {ccg}
+Ccg_n b2 0 {ccg}
+Rb_cc1 vdd b1 6k
+Rb_cc2 vdd b2 6k
 
 XTAIL tail tsrc 0 tail_spiral
 Ctl tail tsrc {ctail}
@@ -68,18 +71,27 @@ Rdc2_n sw2_n 0 50Meg
 
 XVAR secp vtune_node secn 0 sg13_hv_svaricap Nx=6 w=9.74u l=0.6u
 
-Ccbp secp b_in_p 80f
-Ccbn secn b_in_n 80f
-Rbb_p br b_in_p 10k
-Rbb_n br b_in_n 10k
-XQb1 buf_outp b_in_p eb1 0 npn13G2l Nx=1
-XQb2 buf_outn b_in_n eb2 0 npn13G2l Nx=1
-Reb1 eb1 0 82
-Reb2 eb2 0 82
+* Degenerated NMOS differential buffer with resistive-degenerated NMOS tail (zero extra coil area)
+Ccbp secp b_in_p 42f
+Ccbn secn b_in_n 42f
+Rbb_top vdd vb_buf 8k
+Rbb_bot vb_buf 0 56k
+Cbb_byp vb_buf 0 300f
+Rbb_p vb_buf b_in_p 15k
+Rbb_n vb_buf b_in_n 15k
+XM_b1 buf_outp b_in_p eb1 0 sg13_lv_nmos w=22u l=0.13u ng=6
+XM_b2 buf_outn b_in_n eb2 0 sg13_lv_nmos w=22u l=0.13u ng=6
+Reb1 eb1 eb_cm 18
+Reb2 eb2 eb_cm 18
+Rbg_t vdd vg_bt 15k
+Rbg_b vg_bt 0 45k
+Cbg_byp vg_bt 0 300f
+XM_bt eb_cm vg_bt es_bt 0 sg13_lv_nmos w=20u l=0.25u ng=5
+Re_bt es_bt 0 50
 Rload1 vdd buf_outp {rload_rf}
 Rload2 vdd buf_outn {rload_rf}
 
-.ic v(outp)=1.21 v(outn)=1.19 v(br)=0.85 v(bt)=0.85 v(tail)=0.55 v(tsrc)=0.5
+.ic v(outp)={vdd+0.01} v(outn)={vdd-0.01}
 .options method=gear reltol=1e-4 abstol=1e-12 noopiter itl1=1000 itl4=100
 .tran 1p 35n 33n 1p
 

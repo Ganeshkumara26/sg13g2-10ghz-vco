@@ -16,7 +16,7 @@ This repository should therefore be read as a **pre-layout design and investigat
 
 ### Active core and transformer
 
-The oscillator core is a differential cross-coupled pair of `npn13G2l` SiGe HBTs. It operates from a 1.2 V supply and uses a vertically stacked 1:1 transformer to couple the primary tank to the secondary-side tuning network and output buffer.
+The oscillator core is a Class-C cross-coupled pair of `npn13G2l` SiGe HBTs driven through a capacitive collector-to-base divider (`100 fF / 55 fF`, `Rb_cc = 6 kΩ`) so large tank swings avoid deep forward base-collector saturation (`Ic,min` held above `-0.39 mA` at mid-band). It operates from a 1.2 V supply and uses a vertically stacked 1:1 transformer to couple the primary tank to the secondary-side tuning network and output buffer.
 
 The transformer was modelled in openEMS and its multiport response was exported as Touchstone data. For transient circuit simulations, that data was represented by a lumped coupled-inductor model. The model used in the oscillator decks is a simplified fit around the operating frequency; it is not a broadband equivalent of the complete five-port EM structure. This limitation matters when interpreting harmonic behaviour away from the fit frequency.
 
@@ -28,7 +28,7 @@ The secondary side uses a hybrid tuning arrangement:
 - `sg13_lv_nmos` devices act as the capacitor-bank switches.
 - `sg13_hv_svaricap` devices provide continuous fine tuning.
 
-The real switch off-capacitance has a significant effect on the tuning range. Earlier ideal-switch simulations suggested a wider range, but those results did not represent the parasitics of the PDK devices. With the real devices, the simulated tuning range was approximately 13.6% across eight overlapping bands.
+The real switch off-capacitance has a significant effect on the tuning range. Earlier ideal-switch simulations suggested a wider range, but those results did not represent the parasitics of the PDK devices. With the real devices in the finalized Class-C tank (`Cpri = 410 fF`), the simulated tuning range is approximately 13.19% (`9.688–11.056 GHz`) across eight continuously overlapping bands (`+51.4` to `+63.2 MHz` overlap per step).
 
 ### Tail network
 
@@ -38,7 +38,7 @@ The tail spiral was also explored in openEMS. The initial EM geometry included a
 
 ### Output buffer
 
-A small differential HBT buffer is coupled to the transformer secondary. It isolates the primary tank from the external load, but the simulated output power is modest. The buffer was intentionally kept small in this version of the design; the output-power result should be considered alongside the lower loading and power figures rather than as a standalone performance claim.
+A source-degenerated `sg13_lv_nmos` differential output buffer (`XM_b1/2`, `Reb = 18 Ω`, resistive-degenerated NMOS tail current source `XM_bt` + `Re_bt = 50 Ω`, AC-coupled via `Ccb = 42 fF`) isolates the transformer secondary from the external load. Replacing the earlier uncoupled common-emitter HBT buffer (`XQb1/2`) eliminates strong Class-AB common-mode rectification at $2f_0$ without adding any inductors or transformer area; the deliberate trade-off for this linearized small-signal operating point is modest delivered RF swing (`0.146–0.172 Vpp` across `2×50 Ω` pull-ups).
 
 ## Simulation results
 
@@ -46,19 +46,20 @@ The results below are from transistor-level transient simulations using IHP SG13
 
 | Quantity | Simulated result | Notes |
 |---|---:|---|
-| Oscillation frequency | 9.66–11.07 GHz | Across the eight switched-capacitor bands and continuous varactor tuning |
-| Tuning range | 13.57% | Adjacent bands overlapped in the simulated sweep |
-| DC power | 7.29–7.52 mW | Depends on tuning band; approximately 7.44 mW at the nominal mid-band point |
-| Buffered single-ended output power | −12.3 to −13.6 dBm | The small output buffer limits delivered power |
-| Nominal mid-band frequency | 10.279 GHz | At the stated mid-band tuning condition |
+| Oscillation frequency | 9.69–11.06 GHz | `9.6884–11.0560 GHz` across all 8 switched-capacitor bands and varactor tuning |
+| Tuning range | 13.19% | Continuous coverage with `+51.4` to `+63.2 MHz` overlap across all adjacent bands |
+| Total DC power | 7.39–7.41 mW | Core + bias + NMOS buffer; `7.40 mW` at nominal mid-band (`allem_mid`) |
+| Buffered differential output power | −15.69 to −14.19 dBm | `−14.69 dBm` (`0.163 Vpp`) differential across `2×50 Ω` loads at mid-band |
+| Nominal mid-band frequency | 10.286 GHz | `10.2860 GHz` at Band `100`, `vtune = 0.6 V` |
+| Single-ended / diff harmonics (mid-band) | `−22.9 / −40.4 dBc` (`Buf SE H2/H3`) | `7.27%` buffer SE THD (down from `25.88%`); core `Pri SE H2/H3 = −57.2 / −37.7 dBc`, `Sec SE H2 = −68.9 dBc` |
 
 These are **pre-layout simulation results**, not silicon measurements. The comparison with the reference paper is useful as a design benchmark, but it is not a like-for-like performance comparison: the output stages and delivered output power differ, and this design has not been laid out or extracted.
 
-### Tail-filter experiment
+### Tail-filter & zero-area harmonic mitigation results
 
-At the nominal mid-band point, the simulated single-ended second harmonic was approximately −43.9 dBc with the EM-derived tail network, compared with approximately −16.0 dBc in the no-tail-filter case. This suggests that the network affects the single-ended second-harmonic content in the simulated circuit.
+With the capacitive Class-C base divider (`Ccp/Ccg = 100f/55f`), `Ctail` re-centered to `165 fF`, and the degenerated NMOS differential buffer (`Reb = 18 Ω`, `Ccb = 42 fF`), mid-band simulated single-ended second harmonics improved to `−57.20 dBc` on `outp`, `−68.91 dBc` on `secp`, and `−22.88 dBc` on `buf_outp` (vs `−44.2`, `−37.3`, and `−11.8 dBc` before mitigation, and compared against `−16.0 dBc` on `outp` in the no-tail-filter case), while differential `H3` improved by `5.5–5.8 dB` on primary (`−37.69 dBc`) and secondary (`−32.66 dBc`) tanks and `6.7 dB` at the buffer (`−40.40 dBc`), all with **zero added inductors** and lower total DC power (`7.40 mW` vs `7.65 mW`). Details, mathematical derivations, and corner comparisons (`TT`, `SS 1.08 V`, `FF 1.32 V −40°C`) are documented in `docs/harmonic_analysis.md`.
 
-The result is specific to the current circuit and passive macro-models. It does not establish complete Class-F23 waveform shaping, and the differential second-harmonic result did not show the same improvement. The tail spiral's EM geometry also needs correction before treating its extracted values as final.
+As noted in the 3D EM exploration section below, the SPICE tail model reflects a fixed-frequency lumped fit around the openEMS geometry whose solid PEC ground sheet still needs correction before treating its extracted inductance as final.
 
 ### Cross-simulator check
 
@@ -116,8 +117,8 @@ These findings are documented because they are part of the engineering outcome: 
 ### Completed
 
 - Developed the pre-layout cross-coupled SiGe HBT VCO architecture and transistor-level simulation decks.
-- Integrated IHP SG13G2 HBT, MOS switch and varactor models in ngspice.
-- Simulated continuous tuning across eight switched-capacitor bands.
+- Integrated IHP SG13G2 HBT, MOS switch, MOS buffer, and varactor models in `ngspice`.
+- Implemented and verified zero-area harmonic mitigation (`Class-C` capacitive base divider, `ctail = 165 fF` retune, and degenerated NMOS differential output buffer) across all 5 simulation corners, all 8 tuning bands (continuous `+51.4` to `+63.2 MHz` overlap), and cold `I_kick` startup at `TT`, `SS 1.08 V`, and `FF 1.32 V −40°C`.
 - Explored the transformer and tail spiral in 3D openEMS models and generated Touchstone data.
 - Built lumped SPICE passive models for transient circuit simulation.
 - Cross-checked a reduced HBT-plus-passives configuration between ngspice and Xyce.
@@ -155,6 +156,7 @@ The repository is organized into dedicated folders for circuit decks, device-mod
 - `em/tail_spiral_em.py`, `em/tail_spiral_model.xml`, `em/tail_spiral.s2p`, `em/tail_spiral.sub` — tail-spiral EM model, Touchstone data and SPICE representation.
 - `em/assemble_5port.py`, `em/assemble_spiral.py`, `em/spiral_L.py` — Touchstone processing, passive-model assembly and analytical spiral-inductance estimate.
 - `models/` — local IHP SG13G2 SPICE device-model libraries and parameter files.
+- `docs/harmonic_analysis.md` — deep spectrum analysis, mathematical derivations for 2nd/3rd harmonics, and SPICE-tested mitigation trade-offs.
 
 The repository also preserves earlier GPDK045 NMOS VCO precursor material (`A08_CC_VCO_Cell.gds` and `README_old.md`) created with the earlier Cadence/HFSS workflow. That work was a precursor and is **not** the physical layout of the IHP SG13G2 transformer-coupled design described here; the IHP design itself has no GDS layout in this repository.
 

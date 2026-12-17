@@ -1,5 +1,33 @@
-import numpy as np, itertools
-from vco_layout import spiral_path
+import itertools, os, sys
+import numpy as np
+
+_scripts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts')
+if os.path.isdir(_scripts_dir) and _scripts_dir not in sys.path:
+    sys.path.insert(0, _scripts_dir)
+
+try:
+    from vco_layout import spiral_path
+except ImportError:
+    def spiral_path(cx, cy, h0, p, nlegs, **_):
+        """Centre-line vertices of a square spiral, clockwise inward."""
+        pts = [(cx - h0, cy)]
+        x, y = cx - h0, cy - h0
+        pts.append((x, y))
+        dirs = ['E', 'N', 'W', 'S']
+        xl, xr, yb, yt = cx - h0, cx + h0, cy - h0, cy + h0
+        for n in range(nlegs - 1):
+            d = dirs[n % 4]
+            if d == 'E':
+                x = xr
+            elif d == 'N':
+                y = yt
+            elif d == 'W':
+                xl += p; x = xl
+            else:
+                yb += p; y = yb
+                xr -= p; yt -= p
+            pts.append((x, y))
+        return pts
 mu0=4e-7*np.pi
 def F(z,d): return z*np.arcsinh(z/d)-np.sqrt(z*z+d*d)
 def Mpar(a1,a2,b1,b2,d):

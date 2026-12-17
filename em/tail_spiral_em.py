@@ -15,6 +15,9 @@ Extracts S-parameters, L(f), Q(f), R_series(f), and generates spiral_tail.sub.
 import sys, os, numpy as np
 from CSXCAD import ContinuousStructure
 from openEMS import openEMS
+_scripts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts')
+if os.path.isdir(_scripts_dir) and _scripts_dir not in sys.path:
+    sys.path.insert(0, _scripts_dir)
 from vco_layout import spiral_shapes, SPIRAL, TAIL_PAD, TSRC_PAD, LEAD_W
 
 tag = sys.argv[1] if len(sys.argv) > 1 else 'tail_spiral'

@@ -8,6 +8,8 @@
 *.md
 !README.md
 !README_old.md
+!docs/
+!docs/harmonic_analysis.md
 
 # Reference PDFs & Logs (kept locally only)
 References/
